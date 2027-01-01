@@ -1,7 +1,6 @@
 package edu.sst.independentmakersmarketplace.service;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import edu.sst.independentmakersmarketplace.exception.InvalidRequestException;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,7 +24,7 @@ final class ServiceInputUtils {
         Set<String> seenLower = new LinkedHashSet<>();
         for (String rawTag : rawTags) {
             if (rawTag == null || rawTag.isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag values must not be null or blank");
+                throw new InvalidRequestException("Tag values must not be null or blank");
             }
             String trimmed = rawTag.trim();
             if (seenLower.add(trimmed.toLowerCase(Locale.ROOT))) {
@@ -37,7 +36,7 @@ final class ServiceInputUtils {
 
     static String requireNonBlankTagQuery(String tag) {
         if (tag == null || tag.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag query parameter must not be blank");
+            throw new InvalidRequestException("Tag query parameter must not be blank");
         }
         return tag.trim();
     }

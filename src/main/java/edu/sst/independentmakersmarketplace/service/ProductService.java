@@ -7,16 +7,17 @@ import edu.sst.independentmakersmarketplace.dto.ProductReplaceRequest;
 import edu.sst.independentmakersmarketplace.dto.ProductResponse;
 import edu.sst.independentmakersmarketplace.entity.Product;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
+import edu.sst.independentmakersmarketplace.exception.InvalidRequestException;
+import edu.sst.independentmakersmarketplace.exception.ProductNotFoundException;
+import edu.sst.independentmakersmarketplace.exception.SellerProfileNotFoundException;
 import edu.sst.independentmakersmarketplace.repository.ProductRepository;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -75,22 +76,28 @@ public class ProductService {
 
         if (request.isNameProvided()) {
             if (request.getName() == null || request.getName().isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product name must not be null or blank");
+                throw new InvalidRequestException("Product name must not be null or blank");
             }
             product.setName(request.getName().trim());
         }
 
         if (request.isDescriptionProvided()) {
+            if (request.getDescription() == null || request.getDescription().isBlank()) {
+                throw new InvalidRequestException("Product description must not be null or blank");
+            }
             product.setDescription(ServiceInputUtils.normalizeOptionalText(request.getDescription()));
         }
 
         if (request.isCategoryTagsProvided()) {
+            if (request.getCategoryTags() == null) {
+                throw new InvalidRequestException("Category tags must not be null");
+            }
             product.setCategoryTags(ServiceInputUtils.normalizeTags(request.getCategoryTags()));
         }
 
         if (request.isOwnerIdProvided()) {
             if (request.getOwnerId() == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Owner ID must not be null");
+                throw new InvalidRequestException("Owner ID must not be null");
             }
             SellerProfile owner = getOwnerOrThrow(request.getOwnerId());
             product.setOwner(owner);
@@ -109,7 +116,7 @@ public class ProductService {
     @Transactional(readOnly = true)
     public ProductPageResponse findByOwnerId(Long ownerId, int page, int size) {
         if (!sellerProfileRepository.existsById(ownerId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Seller profile not found: " + ownerId);
+            throw new SellerProfileNotFoundException("Seller profile not found: " + ownerId);
         }
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
         return toPageResponse(productRepository.findByOwner_Id(ownerId, pageable));
@@ -117,18 +124,12 @@ public class ProductService {
 
     private Product getProductOrThrow(Long id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Product not found: " + id
-                ));
+                .orElseThrow(() -> new ProductNotFoundException("Product not found: " + id));
     }
 
     private SellerProfile getOwnerOrThrow(Long ownerId) {
         return sellerProfileRepository.findById(ownerId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Seller profile not found: " + ownerId
-                ));
+                .orElseThrow(() -> new SellerProfileNotFoundException("Seller profile not found: " + ownerId));
     }
 
     private ProductPageResponse toPageResponse(Page<Product> result) {

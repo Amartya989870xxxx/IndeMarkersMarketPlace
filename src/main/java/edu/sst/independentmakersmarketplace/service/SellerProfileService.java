@@ -6,18 +6,23 @@ import edu.sst.independentmakersmarketplace.dto.SellerProfilePatchRequest;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileReplaceRequest;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileResponse;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
+import edu.sst.independentmakersmarketplace.exception.DuplicateSellerProfileEmailException;
+import edu.sst.independentmakersmarketplace.exception.InvalidRequestException;
+import edu.sst.independentmakersmarketplace.exception.SellerProfileNotFoundException;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
 import jakarta.validation.Validator;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
+import java.sql.SQLException;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class SellerProfileService {
@@ -41,7 +46,7 @@ public class SellerProfileService {
         profile.setShopDescription(ServiceInputUtils.normalizeOptionalText(request.getShopDescription()));
         profile.setMakerCategories(ServiceInputUtils.normalizeTags(request.getMakerCategories()));
 
-        return toResponse(sellerProfileRepository.saveAndFlush(profile));
+        return toResponse(saveAndFlushHandlingEmailConflict(profile, email));
     }
 
     @Transactional(readOnly = true)
@@ -67,41 +72,49 @@ public class SellerProfileService {
         profile.setShopDescription(ServiceInputUtils.normalizeOptionalText(request.getShopDescription()));
         profile.setMakerCategories(ServiceInputUtils.normalizeTags(request.getMakerCategories()));
 
-        return toResponse(sellerProfileRepository.saveAndFlush(profile));
+        return toResponse(saveAndFlushHandlingEmailConflict(profile, email));
     }
 
     @Transactional
     public SellerProfileResponse patch(Long id, SellerProfilePatchRequest request) {
         SellerProfile profile = getProfileOrThrow(id);
+        String emailToCheck = profile.getEmail();
 
         if (request.isShopNameProvided()) {
             if (request.getShopName() == null || request.getShopName().isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shop name must not be null or blank");
+                throw new InvalidRequestException("Shop name must not be null or blank");
             }
             profile.setShopName(request.getShopName().trim());
         }
 
         if (request.isEmailProvided()) {
             if (request.getEmail() == null || request.getEmail().isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Contact email must not be null or blank");
+                throw new InvalidRequestException("Contact email must not be null or blank");
             }
             String email = request.getEmail().trim();
             if (!validator.validateValue(SellerProfileCreateRequest.class, "email", email).isEmpty()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Contact email must be valid");
+                throw new InvalidRequestException("Contact email must be valid");
             }
             ensureEmailAvailable(email, id);
             profile.setEmail(email);
+            emailToCheck = email;
         }
 
         if (request.isShopDescriptionProvided()) {
+            if (request.getShopDescription() == null || request.getShopDescription().isBlank()) {
+                throw new InvalidRequestException("Shop description must not be null or blank");
+            }
             profile.setShopDescription(ServiceInputUtils.normalizeOptionalText(request.getShopDescription()));
         }
 
         if (request.isMakerCategoriesProvided()) {
+            if (request.getMakerCategories() == null) {
+                throw new InvalidRequestException("Maker categories must not be null");
+            }
             profile.setMakerCategories(ServiceInputUtils.normalizeTags(request.getMakerCategories()));
         }
 
-        return toResponse(sellerProfileRepository.saveAndFlush(profile));
+        return toResponse(saveAndFlushHandlingEmailConflict(profile, emailToCheck));
     }
 
     @Transactional(readOnly = true)
@@ -113,21 +126,61 @@ public class SellerProfileService {
 
     private SellerProfile getProfileOrThrow(Long id) {
         return sellerProfileRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Seller profile not found: " + id
-                ));
+                .orElseThrow(() -> new SellerProfileNotFoundException("Seller profile not found: " + id));
     }
 
     private void ensureEmailAvailable(String email, Long currentProfileId) {
         sellerProfileRepository.findByEmailIgnoreCase(email).ifPresent(existing -> {
             if (currentProfileId == null || !existing.getId().equals(currentProfileId)) {
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "Contact email already in use: " + email
-                );
+                throw new DuplicateSellerProfileEmailException("Contact email already in use: " + email);
             }
         });
+    }
+
+    private SellerProfile saveAndFlushHandlingEmailConflict(SellerProfile profile, String email) {
+        try {
+            return sellerProfileRepository.saveAndFlush(profile);
+        } catch (DataIntegrityViolationException ex) {
+            if (isEmailUniqueConstraintViolation(ex)) {
+                throw new DuplicateSellerProfileEmailException("Contact email already in use: " + email, ex);
+            }
+            throw ex;
+        }
+    }
+
+    private boolean isEmailUniqueConstraintViolation(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (current instanceof ConstraintViolationException hbmEx) {
+                String constraintName = hbmEx.getConstraintName();
+                if (constraintName != null
+                        && constraintName.toLowerCase(Locale.ROOT).contains("uk_seller_profiles_email")) {
+                    return true;
+                }
+                if ("23505".equals(hbmEx.getSQLState())
+                        && hbmEx.getSQLException() != null
+                        && mentionsEmailColumn(hbmEx.getSQLException().getMessage())) {
+                    return true;
+                }
+            }
+            if (current instanceof SQLException sqlEx
+                    && "23505".equals(sqlEx.getSQLState())
+                    && mentionsEmailColumn(sqlEx.getMessage())) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
+    }
+
+    private boolean mentionsEmailColumn(String message) {
+        if (message == null) {
+            return false;
+        }
+        String lower = message.toLowerCase(Locale.ROOT);
+        return lower.contains("uk_seller_profiles_email")
+                || lower.contains("seller_profiles(email")
+                || lower.contains("(email)");
     }
 
     private SellerProfilePageResponse toPageResponse(Page<SellerProfile> result) {

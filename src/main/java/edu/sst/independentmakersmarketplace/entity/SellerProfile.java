@@ -9,12 +9,16 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 @Entity
-@Table(name = "seller_profiles")
+@Table(
+        name = "seller_profiles",
+        uniqueConstraints = @UniqueConstraint(name = "uk_seller_profiles_email", columnNames = "email")
+)
 public class SellerProfile {
 
     @Id
@@ -24,7 +28,7 @@ public class SellerProfile {
     @Column(nullable = false)
     private String shopName;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String email;
 
     @Column(length = 2000)
