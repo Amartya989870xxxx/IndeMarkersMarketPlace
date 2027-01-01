@@ -86,14 +86,14 @@ class SellerProfileApiIntegrationTest {
 
     @Test
     void duplicateEmailReturns409CaseInsensitivelyOnCreateReplaceAndPatch() throws Exception {
-        long firstId = createProfile("Clay Studio", "clay@example.test", "Desc", "[\"ceramics\"]");
-        long secondId = createProfile("Wood Craft", "wood@example.test", "Desc 2", "[\"woodwork\"]");
+        long firstId = createProfile("Clay Studio", "clay@example.test", "Ceramic kitchenware", "[\"ceramics\"]");
+        long secondId = createProfile("Wood Craft", "wood@example.test", "Handcrafted woodwork", "[\"woodwork\"]");
 
         String duplicateCreate = """
                 {
                   "shopName": "Duplicate Shop",
                   "email": "CLAY@EXAMPLE.TEST",
-                  "shopDescription": "Other",
+                  "shopDescription": "Other pottery studio",
                   "makerCategories": ["ceramics"]
                 }
                 """;
@@ -153,7 +153,9 @@ class SellerProfileApiIntegrationTest {
         String replaceBody = """
                 {
                   "shopName": "Clay Collective",
-                  "email": "collective@example.test"
+                  "email": "collective@example.test",
+                  "shopDescription": "Hand-thrown stoneware studio",
+                  "makerCategories": []
                 }
                 """;
 
@@ -164,12 +166,12 @@ class SellerProfileApiIntegrationTest {
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.shopName").value("Clay Collective"))
                 .andExpect(jsonPath("$.email").value("collective@example.test"))
-                .andExpect(jsonPath("$.shopDescription").isEmpty())
+                .andExpect(jsonPath("$.shopDescription").value("Hand-thrown stoneware studio"))
                 .andExpect(jsonPath("$.makerCategories", hasSize(0)));
     }
 
     @Test
-    void patchChangesOnlySuppliedFieldsAndHandlesExplicitNull() throws Exception {
+    void patchChangesOnlySuppliedFieldsRejectsExplicitNullAndClearsTagsWithEmptyArray() throws Exception {
         long id = createProfile("Clay Studio", "clay@example.test", "Makes ceramic kitchenware", "[\"ceramics\", \"tableware\"]");
 
         // Patching only shopName preserves email, shopDescription, makerCategories
@@ -183,25 +185,35 @@ class SellerProfileApiIntegrationTest {
                 .andExpect(jsonPath("$.shopDescription").value("Makes ceramic kitchenware"))
                 .andExpect(jsonPath("$.makerCategories", containsInAnyOrder("ceramics", "tableware")));
 
-        // Explicit null on optional shopDescription clears it while preserving other fields
+        // Empty PATCH object is a valid no-op
+        mockMvc.perform(patch("/api/profiles/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shopName").value("Clay Studio North"))
+                .andExpect(jsonPath("$.shopDescription").value("Makes ceramic kitchenware"))
+                .andExpect(jsonPath("$.makerCategories", containsInAnyOrder("ceramics", "tableware")));
+
+        // Empty array [] clears makerCategories while preserving other fields
+        mockMvc.perform(patch("/api/profiles/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"makerCategories\": []}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shopName").value("Clay Studio North"))
+                .andExpect(jsonPath("$.shopDescription").value("Makes ceramic kitchenware"))
+                .andExpect(jsonPath("$.makerCategories", hasSize(0)));
+
+        // Explicit null on required details returns 400 Bad Request and leaves stored data unchanged
         mockMvc.perform(patch("/api/profiles/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"shopDescription\": null}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.shopName").value("Clay Studio North"))
-                .andExpect(jsonPath("$.email").value("clay@example.test"))
-                .andExpect(jsonPath("$.shopDescription").isEmpty())
-                .andExpect(jsonPath("$.makerCategories", containsInAnyOrder("ceramics", "tableware")));
+                .andExpect(status().isBadRequest());
 
-        // Explicit null on optional makerCategories clears tags while preserving other fields
         mockMvc.perform(patch("/api/profiles/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"makerCategories\": null}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.shopName").value("Clay Studio North"))
-                .andExpect(jsonPath("$.makerCategories", hasSize(0)));
+                .andExpect(status().isBadRequest());
 
-        // Explicit null on required fields returns 400 Bad Request
         mockMvc.perform(patch("/api/profiles/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"shopName\": null}"))
@@ -226,6 +238,11 @@ class SellerProfileApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"makerCategories\": [\"\"]}"))
                 .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/profiles/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shopName").value("Clay Studio North"))
+                .andExpect(jsonPath("$.shopDescription").value("Makes ceramic kitchenware"));
     }
 
     @Test
@@ -277,7 +294,14 @@ class SellerProfileApiIntegrationTest {
 
         mockMvc.perform(put("/api/profiles/9999")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"shopName\": \"Valid\", \"email\": \"valid@example.test\"}"))
+                        .content("""
+                                {
+                                  "shopName": "Valid Studio",
+                                  "email": "valid@example.test",
+                                  "shopDescription": "Valid studio description",
+                                  "makerCategories": []
+                                }
+                                """))
                 .andExpect(status().isNotFound());
 
         mockMvc.perform(patch("/api/profiles/9999")

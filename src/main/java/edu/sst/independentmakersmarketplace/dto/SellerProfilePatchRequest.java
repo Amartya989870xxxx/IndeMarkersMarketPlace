@@ -1,15 +1,32 @@
 package edu.sst.independentmakersmarketplace.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import edu.sst.independentmakersmarketplace.validation.TrimmedSize;
+import edu.sst.independentmakersmarketplace.validation.ValidSellerProfilePatch;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
+@ValidSellerProfilePatch
 public class SellerProfilePatchRequest {
 
+    @TrimmedSize(min = 2, max = 100, message = "Shop name must be between 2 and 100 characters")
     private String shopName;
+
+    @Email(message = "Contact email must be valid")
+    @Size(max = 254, message = "Contact email must be at most 254 characters")
     private String email;
+
+    @TrimmedSize(min = 5, max = 1000, message = "Shop description must be between 5 and 1000 characters")
     private String shopDescription;
-    private List<String> makerCategories;
+
+    @Size(max = 10, message = "Maker categories must contain at most 10 tags")
+    private List<
+            @NotBlank(message = "Maker category tag must not be blank")
+            @TrimmedSize(min = 1, max = 40, message = "Maker category tag must be between 1 and 40 characters")
+            String> makerCategories;
 
     private boolean shopNameProvided;
     private boolean emailProvided;

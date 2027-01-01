@@ -116,6 +116,8 @@ class ProductApiIntegrationTest {
                         .content("""
                                 {
                                   "name": "Updated Mug",
+                                  "description": "Updated handmade mug",
+                                  "categoryTags": ["drinkware"],
                                   "ownerId": 99999
                                 }
                                 """))
@@ -127,19 +129,21 @@ class ProductApiIntegrationTest {
                         .content("""
                                 {
                                   "name": "Speckled tea cup",
+                                  "description": "Wheel-thrown stoneware cup",
+                                  "categoryTags": [],
                                   "ownerId": %d
                                 }
                                 """.formatted(owner2)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(productId))
                 .andExpect(jsonPath("$.name").value("Speckled tea cup"))
-                .andExpect(jsonPath("$.description").isEmpty())
+                .andExpect(jsonPath("$.description").value("Wheel-thrown stoneware cup"))
                 .andExpect(jsonPath("$.categoryTags", hasSize(0)))
                 .andExpect(jsonPath("$.ownerId").value(owner2));
     }
 
     @Test
-    void patchChangesOnlySuppliedFieldsAndHandlesExplicitNull() throws Exception {
+    void patchChangesOnlySuppliedFieldsRejectsExplicitNullAndClearsTagsWithEmptyArray() throws Exception {
         long owner1 = createProfile("Clay Studio", "clay@example.test");
         long owner2 = createProfile("Kiln Works", "kiln@example.test");
         long productId = createProduct("Glazed tea mug", "Handmade blue stoneware mug", "[\"drinkware\", \"handmade\"]", owner1);
@@ -155,25 +159,34 @@ class ProductApiIntegrationTest {
                 .andExpect(jsonPath("$.categoryTags", containsInAnyOrder("drinkware", "handmade")))
                 .andExpect(jsonPath("$.ownerId").value(owner1));
 
-        // Explicit null on description clears it while preserving the rest
+        // Empty PATCH object is a valid no-op
         mockMvc.perform(patch("/api/listings/{id}", productId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"description\": null}"))
+                        .content("{}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Cobalt glazed tea mug"))
-                .andExpect(jsonPath("$.description").isEmpty())
-                .andExpect(jsonPath("$.categoryTags", containsInAnyOrder("drinkware", "handmade")))
-                .andExpect(jsonPath("$.ownerId").value(owner1));
+                .andExpect(jsonPath("$.description").value("Handmade blue stoneware mug"))
+                .andExpect(jsonPath("$.categoryTags", containsInAnyOrder("drinkware", "handmade")));
 
-        // Explicit null on categoryTags clears tags
+        // Empty array [] clears categoryTags
         mockMvc.perform(patch("/api/listings/{id}", productId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"categoryTags\": null}"))
+                        .content("{\"categoryTags\": []}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.categoryTags", hasSize(0)))
                 .andExpect(jsonPath("$.ownerId").value(owner1));
 
-        // Explicit null or blank on required name or ownerId returns 400
+        // Explicit null on required details returns 400 and preserves stored data
+        mockMvc.perform(patch("/api/listings/{id}", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\": null}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(patch("/api/listings/{id}", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"categoryTags\": null}"))
+                .andExpect(status().isBadRequest());
+
         mockMvc.perform(patch("/api/listings/{id}", productId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\": null}"))
@@ -193,6 +206,11 @@ class ProductApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"categoryTags\": [\"\"]}"))
                 .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/listings/{id}", productId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Cobalt glazed tea mug"))
+                .andExpect(jsonPath("$.description").value("Handmade blue stoneware mug"));
 
         // Unknown ownerId on patch returns 404; valid ownerId updates owner
         mockMvc.perform(patch("/api/listings/{id}", productId)

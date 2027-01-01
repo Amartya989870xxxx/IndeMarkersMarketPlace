@@ -1,14 +1,30 @@
 package edu.sst.independentmakersmarketplace.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import edu.sst.independentmakersmarketplace.validation.TrimmedSize;
+import edu.sst.independentmakersmarketplace.validation.ValidProductPatch;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
+@ValidProductPatch
 public class ProductPatchRequest {
 
+    @TrimmedSize(min = 2, max = 100, message = "Product name must be between 2 and 100 characters")
     private String name;
+
+    @TrimmedSize(min = 5, max = 1000, message = "Product description must be between 5 and 1000 characters")
     private String description;
-    private List<String> categoryTags;
+
+    @Size(max = 10, message = "Category tags must contain at most 10 tags")
+    private List<
+            @NotBlank(message = "Category tag must not be blank")
+            @TrimmedSize(min = 1, max = 40, message = "Category tag must be between 1 and 40 characters")
+            String> categoryTags;
+
+    @Positive(message = "Owner ID must be positive")
     private Long ownerId;
 
     private boolean nameProvided;

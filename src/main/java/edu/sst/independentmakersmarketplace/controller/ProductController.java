@@ -5,7 +5,12 @@ import edu.sst.independentmakersmarketplace.dto.ProductPatchRequest;
 import edu.sst.independentmakersmarketplace.dto.ProductReplaceRequest;
 import edu.sst.independentmakersmarketplace.dto.ProductResponse;
 import edu.sst.independentmakersmarketplace.service.ProductService;
+import edu.sst.independentmakersmarketplace.validation.TrimmedSize;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,18 +41,26 @@ public class ProductController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProductResponse>> findAll() {
+    public ResponseEntity<List<ProductResponse>> findAll(
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page index must be zero or greater") int page,
+            @RequestParam(defaultValue = "10")
+            @Min(value = 1, message = "Page size must be at least 1")
+            @Max(value = 100, message = "Page size must be at most 100")
+            int size
+    ) {
         return ResponseEntity.ok(productService.findAll());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ProductResponse> findById(@PathVariable Long id) {
+    public ResponseEntity<ProductResponse> findById(
+            @PathVariable @Positive(message = "Product ID must be positive") Long id
+    ) {
         return ResponseEntity.ok(productService.findById(id));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<ProductResponse> replace(
-            @PathVariable Long id,
+            @PathVariable @Positive(message = "Product ID must be positive") Long id,
             @Valid @RequestBody ProductReplaceRequest request
     ) {
         return ResponseEntity.ok(productService.replace(id, request));
@@ -55,19 +68,36 @@ public class ProductController {
 
     @PatchMapping("/{id}")
     public ResponseEntity<ProductResponse> patch(
-            @PathVariable Long id,
-            @RequestBody ProductPatchRequest request
+            @PathVariable @Positive(message = "Product ID must be positive") Long id,
+            @Valid @RequestBody ProductPatchRequest request
     ) {
         return ResponseEntity.ok(productService.patch(id, request));
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<ProductResponse>> searchByTag(@RequestParam String tag) {
+    public ResponseEntity<List<ProductResponse>> searchByTag(
+            @RequestParam
+            @NotBlank(message = "Tag query parameter must not be blank")
+            @TrimmedSize(min = 1, max = 40, message = "Tag query parameter must be between 1 and 40 characters")
+            String tag,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page index must be zero or greater") int page,
+            @RequestParam(defaultValue = "10")
+            @Min(value = 1, message = "Page size must be at least 1")
+            @Max(value = 100, message = "Page size must be at most 100")
+            int size
+    ) {
         return ResponseEntity.ok(productService.searchByTag(tag));
     }
 
     @GetMapping("/by-owner/{ownerId}")
-    public ResponseEntity<List<ProductResponse>> findByOwnerId(@PathVariable Long ownerId) {
+    public ResponseEntity<List<ProductResponse>> findByOwnerId(
+            @PathVariable @Positive(message = "Owner ID must be positive") Long ownerId,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page index must be zero or greater") int page,
+            @RequestParam(defaultValue = "10")
+            @Min(value = 1, message = "Page size must be at least 1")
+            @Max(value = 100, message = "Page size must be at most 100")
+            int size
+    ) {
         return ResponseEntity.ok(productService.findByOwnerId(ownerId));
     }
 }
