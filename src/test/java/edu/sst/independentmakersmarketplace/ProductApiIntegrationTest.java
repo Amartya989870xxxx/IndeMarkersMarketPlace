@@ -50,7 +50,8 @@ class ProductApiIntegrationTest {
 
         mockMvc.perform(get("/api/listings"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(0));
 
         // Missing owner returns 404
         String missingOwnerBody = """
@@ -92,8 +93,8 @@ class ProductApiIntegrationTest {
 
         mockMvc.perform(get("/api/listings"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].id").value(productId));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(productId));
 
         mockMvc.perform(get("/api/listings/{id}", productId))
                 .andExpect(status().isOk())
@@ -235,18 +236,18 @@ class ProductApiIntegrationTest {
         // Mixed-case complete tag search
         mockMvc.perform(get("/api/listings/search").param("tag", "DrInKwArE"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[*].id", containsInAnyOrder((int) mugId, (int) pitcherId)));
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder((int) mugId, (int) pitcherId)));
 
         // Partial tag must NOT match
         mockMvc.perform(get("/api/listings/search").param("tag", "drink"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)));
 
         // Unmatched tag returns 200 empty array
         mockMvc.perform(get("/api/listings/search").param("tag", "lighting"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)));
 
         // Blank or missing tag parameter returns 400
         mockMvc.perform(get("/api/listings/search").param("tag", "   "))
@@ -258,13 +259,13 @@ class ProductApiIntegrationTest {
         // Existing owner lookup with products
         mockMvc.perform(get("/api/listings/by-owner/{ownerId}", clayId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[*].id", containsInAnyOrder((int) mugId, (int) pitcherId)));
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[*].id", containsInAnyOrder((int) mugId, (int) pitcherId)));
 
         // Existing owner with no products returns 200 empty array
         mockMvc.perform(get("/api/listings/by-owner/{ownerId}", emptyOwnerId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)));
 
         // Unknown owner lookup returns 404
         mockMvc.perform(get("/api/listings/by-owner/{ownerId}", 99999))

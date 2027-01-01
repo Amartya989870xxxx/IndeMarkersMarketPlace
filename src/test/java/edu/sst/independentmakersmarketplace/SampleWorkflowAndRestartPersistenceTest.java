@@ -1,15 +1,15 @@
 package edu.sst.independentmakersmarketplace;
 
 import edu.sst.independentmakersmarketplace.dto.ProductCreateRequest;
+import edu.sst.independentmakersmarketplace.dto.ProductPageResponse;
 import edu.sst.independentmakersmarketplace.dto.ProductResponse;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileCreateRequest;
+import edu.sst.independentmakersmarketplace.dto.SellerProfilePageResponse;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestTemplate;
@@ -97,35 +97,32 @@ class SampleWorkflowAndRestartPersistenceTest {
             assertThat(fetchedProduct.getBody().getCategoryTags()).containsExactly("drinkware");
             assertThat(fetchedProduct.getBody().getOwnerId()).isEqualTo(sellerId);
 
-            ResponseEntity<List<SellerProfileResponse>> sellersByTag = restTemplate.exchange(
+            ResponseEntity<SellerProfilePageResponse> sellersByTag = restTemplate.getForEntity(
                     baseUrl + "/api/profiles/search?tag=ceramics",
-                    HttpMethod.GET,
-                    null,
-                    new ParameterizedTypeReference<>() {}
+                    SellerProfilePageResponse.class
             );
             assertThat(sellersByTag.getStatusCode()).isEqualTo(HttpStatus.OK);
-            assertThat(sellersByTag.getBody()).hasSize(1);
-            assertThat(sellersByTag.getBody().get(0).getId()).isEqualTo(sellerId);
+            assertThat(sellersByTag.getBody()).isNotNull();
+            assertThat(sellersByTag.getBody().getContent()).hasSize(1);
+            assertThat(sellersByTag.getBody().getContent().get(0).getId()).isEqualTo(sellerId);
 
-            ResponseEntity<List<ProductResponse>> productsByTag = restTemplate.exchange(
+            ResponseEntity<ProductPageResponse> productsByTag = restTemplate.getForEntity(
                     baseUrl + "/api/listings/search?tag=drinkware",
-                    HttpMethod.GET,
-                    null,
-                    new ParameterizedTypeReference<>() {}
+                    ProductPageResponse.class
             );
             assertThat(productsByTag.getStatusCode()).isEqualTo(HttpStatus.OK);
-            assertThat(productsByTag.getBody()).hasSize(1);
-            assertThat(productsByTag.getBody().get(0).getId()).isEqualTo(productId);
+            assertThat(productsByTag.getBody()).isNotNull();
+            assertThat(productsByTag.getBody().getContent()).hasSize(1);
+            assertThat(productsByTag.getBody().getContent().get(0).getId()).isEqualTo(productId);
 
-            ResponseEntity<List<ProductResponse>> productsByOwner = restTemplate.exchange(
+            ResponseEntity<ProductPageResponse> productsByOwner = restTemplate.getForEntity(
                     baseUrl + "/api/listings/by-owner/" + sellerId,
-                    HttpMethod.GET,
-                    null,
-                    new ParameterizedTypeReference<>() {}
+                    ProductPageResponse.class
             );
             assertThat(productsByOwner.getStatusCode()).isEqualTo(HttpStatus.OK);
-            assertThat(productsByOwner.getBody()).hasSize(1);
-            assertThat(productsByOwner.getBody().get(0).getId()).isEqualTo(productId);
+            assertThat(productsByOwner.getBody()).isNotNull();
+            assertThat(productsByOwner.getBody().getContent()).hasSize(1);
+            assertThat(productsByOwner.getBody().getContent().get(0).getId()).isEqualTo(productId);
         }
     }
 

@@ -1,6 +1,7 @@
 package edu.sst.independentmakersmarketplace.controller;
 
 import edu.sst.independentmakersmarketplace.dto.SellerProfileCreateRequest;
+import edu.sst.independentmakersmarketplace.dto.SellerProfilePageResponse;
 import edu.sst.independentmakersmarketplace.dto.SellerProfilePatchRequest;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileReplaceRequest;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileResponse;
@@ -23,8 +24,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/profiles")
 public class SellerProfileController {
@@ -41,14 +40,14 @@ public class SellerProfileController {
     }
 
     @GetMapping
-    public ResponseEntity<List<SellerProfileResponse>> findAll(
+    public ResponseEntity<SellerProfilePageResponse> findAll(
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page index must be zero or greater") int page,
             @RequestParam(defaultValue = "10")
             @Min(value = 1, message = "Page size must be at least 1")
             @Max(value = 100, message = "Page size must be at most 100")
             int size
     ) {
-        return ResponseEntity.ok(sellerProfileService.findAll());
+        return ResponseEntity.ok(sellerProfileService.findAll(page, size));
     }
 
     @GetMapping("/{id}")
@@ -75,7 +74,7 @@ public class SellerProfileController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<SellerProfileResponse>> searchByTag(
+    public ResponseEntity<SellerProfilePageResponse> searchByTag(
             @RequestParam
             @NotBlank(message = "Tag query parameter must not be blank")
             @TrimmedSize(min = 1, max = 40, message = "Tag query parameter must be between 1 and 40 characters")
@@ -86,6 +85,6 @@ public class SellerProfileController {
             @Max(value = 100, message = "Page size must be at most 100")
             int size
     ) {
-        return ResponseEntity.ok(sellerProfileService.searchByTag(tag));
+        return ResponseEntity.ok(sellerProfileService.searchByTag(tag, page, size));
     }
 }

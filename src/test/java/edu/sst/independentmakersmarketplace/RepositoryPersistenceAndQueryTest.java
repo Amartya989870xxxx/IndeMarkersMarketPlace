@@ -7,8 +7,11 @@ import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -39,24 +42,26 @@ class RepositoryPersistenceAndQueryTest {
         mug.setOwner(seller);
         mug = productRepository.saveAndFlush(mug);
 
+        Pageable pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "id"));
+
         Optional<SellerProfile> emailMatch = sellerProfileRepository.findByEmailIgnoreCase("CLAY@EXAMPLE.TEST");
         assertThat(emailMatch).isPresent();
         assertThat(emailMatch.get().getId()).isEqualTo(seller.getId());
 
-        List<SellerProfile> sellerTagMatches = sellerProfileRepository.findDistinctByTag("CERAMICS");
-        assertThat(sellerTagMatches).hasSize(1);
-        assertThat(sellerTagMatches.get(0).getId()).isEqualTo(seller.getId());
+        Page<SellerProfile> sellerTagMatches = sellerProfileRepository.findDistinctByTag("CERAMICS", pageable);
+        assertThat(sellerTagMatches.getContent()).hasSize(1);
+        assertThat(sellerTagMatches.getContent().get(0).getId()).isEqualTo(seller.getId());
 
-        assertThat(sellerProfileRepository.findDistinctByTag("ceramic")).isEmpty();
+        assertThat(sellerProfileRepository.findDistinctByTag("ceramic", pageable).getContent()).isEmpty();
 
-        List<Product> productTagMatches = productRepository.findDistinctByTag("DrInKwArE");
-        assertThat(productTagMatches).hasSize(1);
-        assertThat(productTagMatches.get(0).getId()).isEqualTo(mug.getId());
+        Page<Product> productTagMatches = productRepository.findDistinctByTag("DrInKwArE", pageable);
+        assertThat(productTagMatches.getContent()).hasSize(1);
+        assertThat(productTagMatches.getContent().get(0).getId()).isEqualTo(mug.getId());
 
-        assertThat(productRepository.findDistinctByTag("drink")).isEmpty();
+        assertThat(productRepository.findDistinctByTag("drink", pageable).getContent()).isEmpty();
 
-        List<Product> ownerProducts = productRepository.findByOwner_Id(seller.getId());
-        assertThat(ownerProducts).hasSize(1);
-        assertThat(ownerProducts.get(0).getName()).isEqualTo("Glazed tea mug");
+        Page<Product> ownerProducts = productRepository.findByOwner_Id(seller.getId(), pageable);
+        assertThat(ownerProducts.getContent()).hasSize(1);
+        assertThat(ownerProducts.getContent().get(0).getName()).isEqualTo("Glazed tea mug");
     }
 }

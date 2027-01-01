@@ -48,7 +48,8 @@ class SellerProfileApiIntegrationTest {
     void createFindAllAndFindByIdWorkAndReturnDtoFields() throws Exception {
         mockMvc.perform(get("/api/profiles"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.totalElements").value(0));
 
         String body = """
                 {
@@ -74,8 +75,8 @@ class SellerProfileApiIntegrationTest {
 
         mockMvc.perform(get("/api/profiles"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].id").value(id));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(id));
 
         mockMvc.perform(get("/api/profiles/{id}", id))
                 .andExpect(status().isOk())
@@ -253,18 +254,18 @@ class SellerProfileApiIntegrationTest {
         // Mixed-case exact match
         mockMvc.perform(get("/api/profiles/search").param("tag", "CeRaMiCs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].id").value(id));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(id));
 
         // Partial/substring tag must NOT match
         mockMvc.perform(get("/api/profiles/search").param("tag", "ceramic"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)));
 
         // No match returns 200 with empty array
         mockMvc.perform(get("/api/profiles/search").param("tag", "glassware"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.content", hasSize(0)));
 
         // Blank or missing tag parameter returns 400
         mockMvc.perform(get("/api/profiles/search").param("tag", "   "))

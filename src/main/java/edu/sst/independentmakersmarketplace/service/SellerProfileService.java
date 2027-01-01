@@ -1,12 +1,17 @@
 package edu.sst.independentmakersmarketplace.service;
 
 import edu.sst.independentmakersmarketplace.dto.SellerProfileCreateRequest;
+import edu.sst.independentmakersmarketplace.dto.SellerProfilePageResponse;
 import edu.sst.independentmakersmarketplace.dto.SellerProfilePatchRequest;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileReplaceRequest;
 import edu.sst.independentmakersmarketplace.dto.SellerProfileResponse;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
 import jakarta.validation.Validator;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,10 +45,9 @@ public class SellerProfileService {
     }
 
     @Transactional(readOnly = true)
-    public List<SellerProfileResponse> findAll() {
-        return sellerProfileRepository.findAll().stream()
-                .map(this::toResponse)
-                .toList();
+    public SellerProfilePageResponse findAll(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
+        return toPageResponse(sellerProfileRepository.findAll(pageable));
     }
 
     @Transactional(readOnly = true)
@@ -101,11 +105,10 @@ public class SellerProfileService {
     }
 
     @Transactional(readOnly = true)
-    public List<SellerProfileResponse> searchByTag(String tag) {
+    public SellerProfilePageResponse searchByTag(String tag, int page, int size) {
         String normalizedTag = ServiceInputUtils.requireNonBlankTagQuery(tag);
-        return sellerProfileRepository.findDistinctByTag(normalizedTag).stream()
-                .map(this::toResponse)
-                .toList();
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
+        return toPageResponse(sellerProfileRepository.findDistinctByTag(normalizedTag, pageable));
     }
 
     private SellerProfile getProfileOrThrow(Long id) {
@@ -125,6 +128,22 @@ public class SellerProfileService {
                 );
             }
         });
+    }
+
+    private SellerProfilePageResponse toPageResponse(Page<SellerProfile> result) {
+        List<SellerProfileResponse> content = result.getContent().stream()
+                .map(this::toResponse)
+                .toList();
+        boolean empty = result.getTotalElements() == 0;
+        return new SellerProfilePageResponse(
+                content,
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages(),
+                empty || result.isFirst(),
+                empty || result.isLast()
+        );
     }
 
     private SellerProfileResponse toResponse(SellerProfile profile) {

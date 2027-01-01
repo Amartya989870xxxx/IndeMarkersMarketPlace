@@ -1,6 +1,7 @@
 package edu.sst.independentmakersmarketplace.controller;
 
 import edu.sst.independentmakersmarketplace.dto.ProductCreateRequest;
+import edu.sst.independentmakersmarketplace.dto.ProductPageResponse;
 import edu.sst.independentmakersmarketplace.dto.ProductPatchRequest;
 import edu.sst.independentmakersmarketplace.dto.ProductReplaceRequest;
 import edu.sst.independentmakersmarketplace.dto.ProductResponse;
@@ -23,8 +24,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/listings")
 public class ProductController {
@@ -41,14 +40,14 @@ public class ProductController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProductResponse>> findAll(
+    public ResponseEntity<ProductPageResponse> findAll(
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page index must be zero or greater") int page,
             @RequestParam(defaultValue = "10")
             @Min(value = 1, message = "Page size must be at least 1")
             @Max(value = 100, message = "Page size must be at most 100")
             int size
     ) {
-        return ResponseEntity.ok(productService.findAll());
+        return ResponseEntity.ok(productService.findAll(page, size));
     }
 
     @GetMapping("/{id}")
@@ -75,7 +74,7 @@ public class ProductController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<ProductResponse>> searchByTag(
+    public ResponseEntity<ProductPageResponse> searchByTag(
             @RequestParam
             @NotBlank(message = "Tag query parameter must not be blank")
             @TrimmedSize(min = 1, max = 40, message = "Tag query parameter must be between 1 and 40 characters")
@@ -86,11 +85,11 @@ public class ProductController {
             @Max(value = 100, message = "Page size must be at most 100")
             int size
     ) {
-        return ResponseEntity.ok(productService.searchByTag(tag));
+        return ResponseEntity.ok(productService.searchByTag(tag, page, size));
     }
 
     @GetMapping("/by-owner/{ownerId}")
-    public ResponseEntity<List<ProductResponse>> findByOwnerId(
+    public ResponseEntity<ProductPageResponse> findByOwnerId(
             @PathVariable @Positive(message = "Owner ID must be positive") Long ownerId,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page index must be zero or greater") int page,
             @RequestParam(defaultValue = "10")
@@ -98,6 +97,6 @@ public class ProductController {
             @Max(value = 100, message = "Page size must be at most 100")
             int size
     ) {
-        return ResponseEntity.ok(productService.findByOwnerId(ownerId));
+        return ResponseEntity.ok(productService.findByOwnerId(ownerId, page, size));
     }
 }
